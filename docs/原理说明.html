@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>皇室战争 AI 原理说明</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#11170d);--ink:light-dark(#17210e,#edf4e2);--mut:light-dark(#46543a,#b9c7a9);
+--lawn:light-dark(#bfe07c,#263a15);--panel:light-dark(#eff7de,#1b2613);--line:light-dark(#c9dcaa,#3a4c2c);
+--river:light-dark(#1564ad,#123f6b);--pink:light-dark(#a90d77,#ff8dd6);--fill:light-dark(#c4168c,#d63aa5);
+--blue:light-dark(#1f6fd6,#5b9df5);--soft:light-dark(#9db77a,#566b41)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+.lawn{background:var(--lawn)}.river{background:var(--river);color:#fff}.panel{background:var(--panel)}
+h1,h2,h3{line-height:1.2;margin:0;font-weight:900;word-break:keep-all;overflow-wrap:anywhere}
+h1{font-size:clamp(32px,4.4vw,50px)}h2{font-size:clamp(25px,3vw,36px);margin-bottom:16px}h3{font-size:21px;margin:34px 0 10px}
+p{margin:0 0 14px;max-width:44em}b{font-weight:700}
+.big{font-weight:900;font-size:clamp(28px,3.6vw,42px);line-height:1.1;white-space:nowrap}
+.note{font-size:15px;color:var(--mut)}.river .note{color:#d9ebfb}
+.scroll,pre{overflow-x:auto}code{font-family:Consolas,Menlo,monospace;font-size:.92em;overflow-wrap:anywhere}
+
+/* 开头 */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,400px);gap:20px clamp(20px,4vw,56px);grid-template-areas:"head art" "steps art";grid-template-rows:auto 1fr}
+.head{grid-area:head}.head p{margin-top:14px}.art{grid-area:art}.steps{grid-area:steps}
+.art svg{display:block;width:100%;height:auto;border-radius:14px;box-shadow:0 0 0 5px light-dark(#5f8f2c,#0d1408)}
+.art g[data-u]{transition:transform .6s ease}
+ol.s{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+ol.s button{width:100%;min-height:44px;display:grid;grid-template-columns:3.1em 1fr;gap:12px;text-align:start;font:inherit;font-size:16px;line-height:1.6;color:inherit;background:none;border:0;border-radius:12px;padding:10px 14px;cursor:pointer}
+ol.s button b{font-weight:900;font-size:20px;line-height:1.3}
+ol.s button:hover{background:color-mix(in srgb,var(--bg) 45%,transparent)}
+ol.s button[aria-current=step]{background:var(--bg)}ol.s button[aria-current=step] b{color:var(--pink)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--fill);outline-offset:2px}
+
+/* 条形 */
+.bars{display:grid;gap:9px;margin:0}
+.bars div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;font-size:16px;line-height:1.4}
+.bars i{grid-column:1/-1;height:12px;border-radius:6px;background:linear-gradient(var(--c,var(--soft)),var(--c,var(--soft))) 0/var(--w) 100% no-repeat,color-mix(in srgb,currentColor 13%,transparent)}
+.bars span:nth-child(2){font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.bars .on{font-weight:700;--c:var(--fill)}
+
+nav{background:var(--ink);color:var(--bg)}nav .in{display:flex;gap:4px;padding:0 max(5vw,16px);max-width:none}
+nav a{flex:none;color:inherit;text-decoration:none;padding:12px 12px;font-size:15px}nav a:hover{text-decoration:underline}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(44%,190px),1fr));gap:20px 18px;margin-top:22px}.shots figure{margin:0}.shots img{width:100%;height:auto;display:block;border-radius:14px}.shots figcaption{margin-top:8px;font-size:.92rem;line-height:1.5}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:2}}
+
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:28px clamp(24px,4vw,56px);align-items:start}
+.tok{display:grid;gap:12px;margin:0}
+.tok div{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:2px 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.tok dt{font-weight:700}.tok dd{margin:0;font-size:16px}.tok dd span{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 4px}
+.tok u{width:17px;height:17px;border-radius:4px;border:2px solid var(--soft)}.tok u.f{background:var(--fill);border-color:var(--fill)}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:22px}
+.three p{margin:8px 0 0;font-size:16px}
+.stage{display:grid;gap:0;margin:22px 0 0;padding:0;list-style:none}
+.stage li{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 24px;padding:18px 0;border-top:2px solid var(--line);align-items:baseline}
+.stage p{margin:0}.stage .big{color:var(--pink);font-size:clamp(28px,3.4vw,40px)}
+.demo{background:var(--bg);border:2px solid var(--line);border-radius:16px;padding:20px clamp(16px,2.5vw,26px)}
+.demo label{display:flex;justify-content:space-between;gap:12px;font-size:16px;font-weight:700}
+.demo output{font-weight:900;font-size:17px;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--fill);cursor:pointer}
+.res{font-size:18px;font-weight:700;margin:8px 0 12px}
+.mix{display:flex;height:58px;border-radius:12px;overflow:hidden;margin:0 0 8px;color:#fff;font-size:15px;line-height:1.25}
+.mix div{display:grid;place-content:center;text-align:center;padding:0 4px}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:start;vertical-align:top;padding:11px 14px 11px 0;border-bottom:1px solid var(--line)}thead th{border-bottom:2px solid var(--ink)}
+td:first-child{font-weight:700}tr.g td{font-weight:900;font-size:19px;padding-top:26px;border-bottom:2px solid var(--ink)}
+.weak{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));margin:0;padding:0;list-style:none}
+.weak b{display:block;font-size:19px;font-weight:900}
+.read{margin:0;padding:0 0 0 1.4em;display:grid;gap:14px}.read li::marker{font-weight:900;color:var(--pink)}
+.cmd{display:flex;gap:10px;align-items:center;background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:6px 6px 6px 14px;margin-top:8px}
+.cmd pre{margin:0;flex:1;font-size:14px}.cmd button{flex:none;min-height:44px;padding:0 16px;font:inherit;font-weight:700;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer}
+.dict{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px 34px;margin:0}
+.dict dt{font-weight:900}.dict dd{margin:2px 0 0;font-size:16px}
+@media(max-width:640px){.hero{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "art" "steps";grid-template-rows:none}.art svg{max-width:380px;margin:auto}
+.tok div,.stage li{grid-template-columns:minmax(0,1fr)}
+table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6em}.stack td::before{content:attr(data-l);float:inline-start;width:5.6em;margin-inline-start:-6em;font-weight:400;color:var(--mut)}.stack tr.g{border:0}.stack tr.g td{padding-inline-start:0}.stack tr.g td::before{content:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band lawn" id="one">
+<div class="in hero">
+  <div class="head">
+    <h1>皇室战争 AI 原理说明</h1>
+    <p>本系统以包含 1,511 万个参数的神经网络为核心，每 0.5 秒执行一次决策。网络首先给出若干候选动作，对战引擎随后对每个候选动作向前模拟 12 至 18 秒，最终执行估值最高的动作。</p>
+    <p>图示为 2026 年 12 月 27 日一场真实对局的第 71.5 秒，单位位置与数值均取自对局记录。选择下列步骤，可查看该次出牌的完整过程。</p>
+  </div>
+
+  <div class="art">
+  <svg viewBox="0 0 18 32" role="img" aria-label="竞技场俯视图：敌方黑暗王子与烟花炮手从右路推进，图中标出我方烟花炮手的候选落点" font-family="'Noto Sans SC','Microsoft YaHei',sans-serif">
+    <defs>
+      <pattern id="turf" width="2" height="2" patternUnits="userSpaceOnUse"><rect width="2" height="2" fill="#8cc24b"/><rect width="1" height="1" fill="#82b841"/><rect x="1" y="1" width="1" height="1" fill="#82b841"/></pattern>
+      <g id="tw"><rect x="-1.5" y="-1.3" width="3" height="3" rx=".35" fill="#00000030"/><rect x="-1.5" y="-1.5" width="3" height="3" rx=".35" fill="#cfc8b6"/><rect x="-1.5" y=".9" width="3" height=".6" rx=".3" fill="#a59d89"/><path d="M-1.05-.95h.5v.4h.3v-.4h.5v.4h.3v-.4h.5v1.7h-2.1z" fill="currentColor"/><rect x="-.3" y="-.05" width=".6" height=".8" rx=".25" fill="#2b2f38"/></g>
+    </defs>
+    <rect width="18" height="32" fill="url(#turf)"/>
+    <rect y="15" width="18" height="2" fill="#3fa9e0"/><path d="M.6 15.6h2M6.4 16.3h2.4M9.8 15.5h2M16.2 16.4h1.2" stroke="#bfe6fb" stroke-width=".16" stroke-linecap="round"/>
+    <g fill="#b98852" stroke="#7a5630" stroke-width=".14"><rect x="2.4" y="14.7" width="2.2" height="2.6" rx=".2"/><rect x="13.4" y="14.7" width="2.2" height="2.6" rx=".2"/></g>
+    <path d="M2.5 15.4h2M2.5 16h2M2.5 16.6h2M13.5 15.4h2M13.5 16h2M13.5 16.6h2" stroke="#7a5630" stroke-width=".1"/>
+    <g color="#d8392f"><use href="#tw" transform="translate(9 3) scale(1.3)"/><use href="#tw" x="3.5" y="6.5"/><use href="#tw" x="14.5" y="6.5"/></g>
+    <g color="#1f6fd6"><use href="#tw" transform="translate(9 29) scale(1.3)"/><use href="#tw" x="3.5" y="25.5"/><use href="#tw" x="14.5" y="25.5"/></g>
+    <g font-size=".8" font-weight="700" fill="#fff" stroke="#22301a" stroke-width=".22" paint-order="stroke" stroke-linejoin="round" text-anchor="middle">
+      <text x="3.5" y="4.6">4032</text><text x="14.5" y="4.6">2096</text><text x="12.4" y="3.3">6254</text><text x="3.5" y="28.1">3668</text><text x="15.3" y="23.6">3599</text><text x="5.6" y="29.4">5832</text>
+    </g>
+
+    <g data-on="2" style="display:none"><circle cx="10.5" cy="23.5" r="1.15" fill="#c4168c" fill-opacity=".85" stroke="#fff" stroke-width=".14"/><circle cx="17.4" cy="25.5" r=".32" fill="#c4168c"/><circle cx="17.4" cy="24.5" r=".28" fill="#c4168c"/>
+      <g font-size=".85" font-weight="900" fill="#fff" text-anchor="middle"><text x="10.5" y="23.8">75%</text></g>
+      <g font-size=".85" font-weight="700" fill="#fff" stroke="#22301a" stroke-width=".22" paint-order="stroke" text-anchor="end"><text x="9" y="23.8">首选落点</text></g></g>
+
+    <g data-on="3"><g fill="none" stroke="#fff" stroke-width=".12"><path d="M11.5 26.5l1 1.6M12.5 24.5l.5-1.9M10.5 23.5l-1-.4"/></g>
+      <g stroke="#fff" stroke-width=".12"><rect x="10" y="23" width="1" height="1" fill="#46543a"/><rect x="12" y="24" width="1" height="1" fill="#46543a"/><rect x="11" y="26" width="1" height="1" fill="#c4168c"/></g>
+      <rect x="2.9" y="22.3" width="6.6" height="1.5" rx=".4" fill="#2c3820"/><rect x="11.9" y="21.1" width="3.7" height="1.5" rx=".4" fill="#2c3820"/><rect x="11.1" y="27.9" width="6.6" height="1.5" rx=".4" fill="#c4168c"/>
+      <g font-size=".9" font-weight="700" fill="#fff" text-anchor="middle"><text x="6.2" y="23.37">原落点 +0.323</text><text x="13.75" y="22.17">+0.307</text><text x="14.4" y="28.97">调整后 +0.450</text></g></g>
+
+    <g data-on="4" style="display:none"><circle cx="11.5" cy="26.5" r="1.7" fill="none" stroke="#fff" stroke-width=".18" stroke-dasharray=".5 .35"/><rect x="11.7" y="28.4" width="6" height="1.5" rx=".4" fill="#c4168c"/><text x="14.7" y="29.45" font-size=".9" font-weight="700" fill="#fff" text-anchor="middle">1.15 秒后落地</text></g>
+
+    <g data-u="f" transform="translate(12 7.1)"><ellipse cy=".95" rx=".95" ry=".35" fill="#d8392f"/><circle cy="-.95" r=".42" fill="#dd4f99"/><circle r=".85" fill="#dd4f99"/><path d="M-.6.1a.62.62 0 0 0 1.2 0c0-.3-.15-.5-.3-.6h-.6c-.15.1-.3.3-.3.6z" fill="#f5c79f"/><circle cx="-.22" cy=".12" r=".09" fill="#2b1a14"/><circle cx=".22" cy=".12" r=".09" fill="#2b1a14"/><g transform="translate(.62 .55) rotate(-24)"><rect x="-.55" y="-.2" width="1.2" height=".4" rx=".1" fill="#8c2f27"/><path d="M.65-.26l.45.26-.45.26z" fill="#ffc83d"/></g><rect x="-1" y="-1.9" width="2" height=".32" rx=".16" fill="#22301a"/><rect data-bar x="-1" y="-1.9" width="2" height=".32" rx=".16" fill="#ff7468"/><text x="-1.35" y=".3" data-n="烟花炮手" data-m="442">烟花炮手</text></g>
+    <g data-u="d" transform="translate(15.6 11.4)"><ellipse cy=".95" rx="1.05" ry=".36" fill="#d8392f"/><path d="M-.75-.35l-.6-.7.95.2zM.75-.35l.6-.7-.95.2z" fill="#a9b2c3"/><path d="M-.8.75v-.9a.8.8 0 0 1 1.6 0v.9l-.8.25z" fill="#39414f"/><path d="M-.55-.12h1.1v.2h-.42v.75h-.26v-.75h-.42z" fill="#c9d2e2"/><path d="M.75.9l.55-1.2" stroke="#6d5233" stroke-width=".18"/><circle cx="1.36" cy="-.42" r=".32" fill="#767f8f"/><rect x="-1" y="-1.9" width="2" height=".32" rx=".16" fill="#22301a"/><rect data-bar x="-1" y="-1.9" width="1.52" height=".32" rx=".16" fill="#ff7468"/><text x="-1.55" y=".3" data-n="黑暗王子" data-m="1918">黑暗王子</text></g>
+    <g data-u="m" data-on="4 5" style="display:none" transform="translate(11.5 26.5)"><ellipse cy=".95" rx=".95" ry=".35" fill="#1f6fd6"/><circle cy="-.95" r=".42" fill="#dd4f99"/><circle r=".85" fill="#dd4f99"/><path d="M-.6.1a.62.62 0 0 0 1.2 0c0-.3-.15-.5-.3-.6h-.6c-.15.1-.3.3-.3.6z" fill="#f5c79f"/><circle cx="-.22" cy=".12" r=".09" fill="#2b1a14"/><circle cx=".22" cy=".12" r=".09" fill="#2b1a14"/><g transform="translate(.62 .55) rotate(-24)"><rect x="-.55" y="-.2" width="1.2" height=".4" rx=".1" fill="#8c2f27"/><path d="M.65-.26l.45.26-.45.26z" fill="#ffc83d"/></g><rect data-bar x="-1" y="-1.9" width="2" height=".32" rx=".16" fill="#6fb0ff"/><text x="-1.35" y=".3" data-n="我方烟花炮手" data-m="367"></text></g>
+  </svg>
+  </div>
+
+  <div class="steps">
+    <ol class="s" id="steps">
+      <li><button data-s="1"><b>读取</b><span>系统每秒读取 40 次对局状态。敌方黑暗王子剩余生命值 1456，沿右路推进，烟花炮手位于其后方；我方场上无单位，圣水为 4.4。</span></button></li>
+      <li><button data-s="2"><b>策略</b><span>策略网络以 93% 的概率选择烟花炮手，首选落点靠近河道，占全部落点概率的 75%。</span></button></li>
+      <li><button data-s="3" aria-current="step"><b>搜索</b><span>系统对 12 个候选动作各向前模拟 12 秒，保留 5 个后模拟 18 秒；对手手牌采样 14 组，取平均估值。落点后移 3 格的估值最高。</span></button></li>
+      <li><button data-s="4"><b>执行</b><span>落点调整为后移 3 格的位置。点击至落地历时 1.15 秒，主要为游戏的网络确认时间。</span></button></li>
+      <li><button data-s="5"><b>结果</b><span>落地 4.4 秒后，黑暗王子剩余生命值 809，我方烟花炮手未受伤害。该局获胜。</span></button></li>
+    </ol>
+    <h3>保留的 5 个候选动作与平均估值</h3>
+    <p class="note">估值范围为 −1（负）至 +1（胜），0 表示双方胜率相当。</p>
+    <div class="bars">
+      <div class="on"><span>立即出牌，落点后移 3 格</span><span>+0.450</span><i style="--w:90%"></i></div>
+      <div><span>等待 1.5 秒，按原落点出牌</span><span>+0.445</span><i style="--w:89%"></i></div>
+      <div><span>暂不出牌</span><span>+0.425</span><i style="--w:85%"></i></div>
+      <div><span>立即出牌，原落点</span><span>+0.323</span><i style="--w:64.6%"></i></div>
+      <div><span>立即出牌，落点右移 2 格</span><span>+0.307</span><i style="--w:61.4%"></i></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<nav aria-label="目录"><div class="in scroll">
+<a href="#delay">延迟构成</a><a href="#see">输入表示</a><a href="#brain">网络结构</a><a href="#train">训练方法</a><a href="#gen">模型迭代</a><a href="#exam">评测方法</a><a href="#shots">运行截图</a><a href="#stack">技术栈</a><a href="#weak">已知局限</a><a href="#learn">代码阅读</a><a href="#dict">术语表</a>
+</div></nav>
+
+<section class="band river" id="delay">
+<div class="in two">
+  <div>
+    <h2>出牌延迟的构成</h2>
+    <p>上例中的搜索耗时 264 毫秒，该时间不计入出牌延迟。系统在前一个决策周期内已对 0.5 秒后的预期局面完成搜索，到达决策时刻后直接执行。若对手在此期间打出新牌，预先搜索的结果作废，系统重新计算。</p>
+    <p>出牌延迟主要产生于点击至单位落地的过程，由游戏的网络确认时间决定。训练环境设置了相同的延迟，使模型根据对方单位约 1 秒后的位置选择落点。</p>
+  </div>
+  <div>
+    <div class="bars">
+      <div style="--c:#8fd0ff"><span>预先搜索（后台执行，不计入延迟）</span><span>264 毫秒</span><i style="--w:23%"></i></div>
+      <div style="--c:#fff"><span>到达决策时刻后发出点击</span><span>1 毫秒</span><i style="--w:.4%"></i></div>
+      <div style="--c:#ff9bdc"><span>点击至单位落地</span><span>1,150 毫秒</span><i style="--w:100%"></i></div>
+    </div>
+    <p class="note" style="margin-top:18px">2026 年 12 月 27 日 4 时至 9 时共 33,071 次决策，其中 88% 采用预先搜索的结果。国服的落地时间为 1.3 至 1.5 秒。</p>
+  </div>
+</div>
+</section>
+
+<section class="band" id="see">
+<div class="in">
+  <h2>输入表示</h2>
+  <p>对局状态编码为至多 69 个输入单元（token），每个单元为一个 256 维向量。下图为第 71.5 秒的编码情况，实心方块表示已使用的单元。</p>
+  <dl class="tok two" id="tok">
+    <div data-t="2,2"><dt>汇总与全局状态</dt><dd>圣水、对局时间与双方等级差；汇总单元用于生成最终决策</dd></div>
+    <div data-t="5,5"><dt>手牌与下一张牌</dt><dd>迫击炮、骷髅兵、炸弹兵、烟花炮手，以及后续牌序</dd></div>
+    <div data-t="40,2"><dt>场上单位与建筑</dt><dd>至多 40 个，该时刻为 2 个</dd></div>
+    <div data-t="6,6"><dt>防御塔</dt><dd>六座塔的剩余生命值与攻击目标</dd></div>
+    <div data-t="8,5"><dt>对手已使用的牌</dt><dd>骑士、烟花炮手、黑暗王子、精英法师、戈仑冰人；其余 3 张未知</dd></div>
+    <div data-t="4,4"><dt>对手最近使用的 4 张牌</dt><dd>牌的种类与间隔时间，用于推断对手手牌</dd></div>
+    <div data-t="4,0"><dt>飞行中的法术</dt><dd>该时刻无</dd></div>
+  </dl>
+  <div class="two" style="margin-top:26px">
+    <div><h3 style="margin-top:0">单元内容</h3>
+    <p>以黑暗王子为例，对应单元包含阵营、坐标（15.6，11.4）、剩余生命值比例 76%、移动速度与出场时间，并附加取自游戏数据表的 41 项属性，例如射程、伤害与可攻击目标类型。由于属性来自数据表，模型能够处理训练中未出现过的单位。</p></div>
+    <div><h3 style="margin-top:0">信息范围</h3>
+    <p>决策仅使用玩家可见的信息。对手手牌根据已使用的牌与出牌顺序推断，对手圣水根据其出牌记录估算。</p></div>
+  </div>
+</div>
+</section>
+
+<section class="band panel" id="brain">
+<div class="in">
+  <h2>网络结构</h2>
+  <p>神经网络由多层矩阵运算构成，其中可调整的数值称为<b>参数</b>。训练过程持续更新参数，对局过程中参数保持不变。本系统的网络包含 1,511 万个参数。</p>
+  <p>网络共 10 层。每一层计算各输入单元之间的关联程度，并据此更新单元的表示，该机制称为<b>注意力</b>。例如，烟花炮手对应的单元会结合其与黑暗王子的距离更新自身表示。网络最终给出三类输出：</p>
+  <div class="three" style="margin-top:22px">
+    <div><div class="big">7 类动作</div><p>等待、打出 4 张手牌之一，或释放 2 个技能之一。</p></div>
+    <div><div class="big">576 个落点</div><p>场地划分为 18 × 32 的网格，非法落点预先排除。</p></div>
+    <div><div class="big">−1 至 +1</div><p>局面估值，用于在搜索中比较各候选动作。</p></div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="train">
+<div class="in">
+  <h2>训练方法</h2>
+  <ol class="stage">
+    <li><span class="big">25.2 万局</span><p><b>模仿学习。</b>从公开的高手录像中提取约 3,650 万条样本，每条样本记录某一时刻的局面与高手的实际操作，模型以复现该操作为目标。</p></li>
+    <li><span class="big">5.4 万条</span><p><b>搜索蒸馏。</b>以搜索得到的更优动作作为监督目标继续训练，所列数字为效果最佳版本的样本量。该方法对模仿学习模型的胜率为 55% 至 61%，此后不再采用。</p></li>
+    <li><span class="big">242 万局次</span><p><b>自我对弈。</b>模型与自身及其他对手对战，以胜负为主要依据更新策略。训练 20 轮后，对模仿学习模型的胜率达到 78.5%。后续各代模型均采用该方法。</p></li>
+    <li><span class="big">80%</span><p><b>专项训练。</b>当前一代模型从开局开始的对局中，80% 使用三个账号的实战卡组与真实等级，对手卡组主要取自真实对局。</p></li>
+  </ol>
+  <p style="margin-top:14px">每轮训练并行运行 2,560 局，每局推进 48 秒，合计约 34 小时对局时间，实际耗时约 100 秒。</p>
+
+  <div class="two" style="margin-top:34px">
+    <div>
+      <h3 style="margin-top:0">策略更新原理</h3>
+      <p>自我对弈采用<b>强化学习</b>中的<b>近端策略优化</b>（PPO）算法。算法包含两个部分：<b>策略网络</b>负责选择动作，<b>价值网络</b>负责估计局面的胜负前景。</p>
+      <p>动作执行后，将后续局面的估值与原估值比较，二者之差称为<b>优势</b>。优势为正时提高该动作的概率，为负时降低该动作的概率。</p>
+      <p>单次更新的幅度受到限制，以降低单局随机性的影响。训练阶段的价值网络可使用对手手牌信息，以提高估值精度；策略网络仅使用玩家可见的信息，因此可直接用于实战。</p>
+    </div>
+    <div class="demo">
+      <label for="was">价值网络的原估值<output id="wasv">−0.10</output></label><input type="range" id="was" min="-1" max="1" step=".05" value="-.1">
+      <label for="now">后续局面的估值<output id="nowv">+0.30</output></label><input type="range" id="now" min="-1" max="1" step=".05" value=".3">
+      <p class="res" id="advt" aria-live="polite">优势 +0.40，提高该动作的概率（已达上限）</p>
+      <div class="bars"><div><span>更新前的动作概率</span><span>30%</span><i style="--w:60%"></i></div><div class="on"><span>更新后的动作概率</span><span id="pv">36%</span><i id="pb" style="--w:72%"></i></div></div>
+      <p class="note" style="margin:14px 0 0">本图为简化示意，单次更新的概率变化上限为 20%。实际训练以 4,096 条样本为一批计算更新。</p>
+    </div>
+  </div>
+
+  <h3>训练对手的构成</h3>
+  <div class="mix"><div style="width:40%;background:#1f6fd6">当前模型<br>40%</div><div style="width:45%;background:#a90d77">真人行为模型<br>45%</div><div style="width:15%;background:#4c5f36">历史版本<br>15%</div></div>
+  <p>真人行为模型使用 2,148 局真实对局中的 31 万条对手决策样本训练，用于模拟天梯玩家的决策行为。其轻量版本每日 6:30 使用新增对局重新训练，在搜索中代表对手。</p>
+  <p>另有 20% 的对局从真实对局的某一时刻开始，其中近六成为关键局面，包括我方损失大量生命值之前的数秒，以及打满 5 分钟对局的最后半分钟。</p>
+</div>
+</section>
+
+<section class="band panel" id="gen">
+<div class="in">
+  <h2>模型迭代</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>版本</th><th>主要改动</th><th>评测结果</th></tr></thead><tbody>
+    <tr><td>ppo1</td><td>开始自我对弈训练（293 万参数）</td><td>对模仿学习模型胜率 78.5%，约 300 轮后进入平台期</td></tr>
+    <tr><td>ppo4</td><td>采用新网络结构（669 万参数），引入单位属性与位置编码；训练对手改用真人行为模型</td><td>同一评测由 53% 提高至 64%</td></tr>
+    <tr><td>ppo5</td><td>降低学习率</td><td>同一评测达到 71%，随后进入平台期</td></tr>
+    <tr><td>ppo6</td><td>网络扩展至 1,510 万参数，扩展前后输出一致，在此基础上继续训练</td><td>对上一代胜率 53%</td></tr>
+    <tr><td>ppo7</td><td>增加护盾、减速、冰冻与卡牌等级等输入特征</td><td>与上一代无显著差异</td></tr>
+    <tr><td>ppo8</td><td>训练对手的强度根据真实对局校准；40% 的对局从真实对局的中途开始</td><td>评测胜率提高 2.7 个百分点</td></tr>
+    <tr><td>my1</td><td>使用实战卡组进行专项训练</td><td>先后提高 1.2 与 0.9 个百分点，为当前实战版本</td></tr>
+  </tbody></table></div>
+  <p class="note" style="margin-top:14px">评测标准于 2026 年 12 月 26 日根据真实对局重新校准，ppo8 及之后的数据与此前版本不可直接比较。</p>
+</div>
+</section>
+
+<section class="band" id="exam">
+<div class="in two">
+  <div>
+    <h2>评测方法</h2>
+    <p>对局结果具有随机性，样本量不足时无法区分模型强弱。拖动滑块调整对局数，可查看相应的统计误差，以及该样本量能够识别的胜率差距。</p>
+    <p>模型每训练 100 轮评测一次，每次 2,800 至 5,600 局。新旧模型在相同的对局条件下成对比较，以进一步降低误差。通过评测的模型由系统自动部署，自下一局起生效。</p>
+  </div>
+  <div class="demo">
+    <label for="n">对局数<output id="nv">300 局</output></label><input type="range" id="n" min="0" max="100" value="21">
+    <p class="res" id="err" aria-live="polite">统计误差 ±5.7 个百分点</p>
+    <div class="bars" id="gap">
+      <div class="on"><span>实际差距 10 个百分点</span><span>可识别</span><i style="--w:100%"></i></div>
+      <div><span>实际差距 3 个百分点</span><span>不可识别</span><i style="--w:30%"></i></div>
+      <div><span>实际差距 1 个百分点</span><span>不可识别</span><i style="--w:10%"></i></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band lawn" id="shots">
+<div class="in">
+  <h2>运行截图</h2>
+  <p>截图采集于 2026 年 12 月 26 日至 27 日，玩家名称已作模糊处理。</p>
+  <div class="shots">
+    <figure><img src="shots/battle.jpg" width="540" height="960" loading="lazy" alt="国际服天梯对局画面"><figcaption>国际服天梯</figcaption></figure>
+    <figure><img src="shots/win12.jpg" width="540" height="960" loading="lazy" alt="国际服挑战大厅，12 胜 0 负"><figcaption>国际服挑战，12 胜 0 负</figcaption></figure>
+    <figure><img src="shots/rank.jpg" width="540" height="960" loading="lazy" alt="国服名人堂，评分 2329，排名 51"><figcaption>国服名人堂，第 51 名（12 月 27 日）</figcaption></figure>
+    <figure><img src="shots/lobby.jpg" width="540" height="960" loading="lazy" alt="国服大厅，7 级联赛，评分 2335"><figcaption>国服 7 级联赛，2,335 分</figcaption></figure>
+  </div>
+</div>
+</section>
+
+<section class="band panel" id="stack">
+<div class="in">
+  <h2>技术栈</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>名称</th><th>说明</th><th>用途</th></tr></thead><tbody>
+    <tr class="g"><td colspan="3">训练与决策</td></tr>
+    <tr><td>Python 3.12</td><td>通用编程语言</td><td>训练、实战与自动化脚本的主要开发语言</td></tr>
+    <tr><td>PyTorch 2.11</td><td>深度学习框架，提供自动求导功能</td><td>构建与训练神经网络，PPO 算法为自行实现</td></tr>
+    <tr><td>CUDA 12.8</td><td>NVIDIA 显卡的计算平台</td><td>模型训练与搜索中的局面估值，显卡为 RTX 3080 Laptop</td></tr>
+    <tr><td>NumPy</td><td>数值计算库</td><td>将对局状态转换为数组</td></tr>
+    <tr class="g"><td colspan="3">对战模拟</td></tr>
+    <tr><td>RoyaleSim</td><td>开源的皇室战争规则引擎</td><td>训练环境与搜索环境，本项目在其基础上修改并新增约 2,300 行代码</td></tr>
+    <tr><td>Rust</td><td>高性能系统编程语言</td><td>对战引擎的开发语言</td></tr>
+    <tr><td>PyO3</td><td>Rust 与 Python 的绑定库</td><td>供训练程序直接调用引擎</td></tr>
+    <tr><td>AVX-512</td><td>处理器的向量指令集，单条指令可处理 16 个单精度浮点数</td><td>加速搜索中 56 万参数轻量策略网络的计算</td></tr>
+    <tr class="g"><td colspan="3">游戏交互</td></tr>
+    <tr><td>MuMu 模拟器</td><td>安卓模拟器</td><td>运行国际服与国服客户端</td></tr>
+    <tr><td>adb</td><td>安卓调试工具</td><td>获取截图、启动设备端程序</td></tr>
+    <tr><td>C 与 NDK</td><td>系统编程语言与安卓原生开发工具包</td><td>实现状态读取程序（每 25 毫秒一次）与触控程序</td></tr>
+    <tr><td>Pillow</td><td>图像处理库</td><td>识别大厅按钮、数字与卡面</td></tr>
+    <tr class="g"><td colspan="3">自动化</td></tr>
+    <tr><td>计划任务</td><td>Windows 的任务调度服务</td><td>调度天梯、每日任务、录像采集、训练与评测</td></tr>
+    <tr><td>JSON 日志</td><td>按行存储的结构化文本</td><td>记录每次决策，用于复盘与训练</td></tr>
+  </tbody></table></div>
+</div>
+</section>
+
+<section class="band lawn" id="weak">
+<div class="in">
+  <h2>已知局限</h2>
+  <ul class="weak">
+    <li><b>对手手牌不可见</b>对手下一张未出现过的牌，预测准确率为 24.5%。</li>
+    <li><b>落地延迟超过 1 秒</b>延迟主要来自游戏的网络确认，通过预判对方单位的移动加以补偿。</li>
+    <li><b>新流行卡牌的样本不足</b>训练对手较少使用此类卡牌，卡组评估结果可能偏高。</li>
+    <li><b>训练接近平台期</b>每 100 轮约提高 1 个百分点，后续计划扩大网络规模并增加输入特征。</li>
+  </ul>
+</div>
+</section>
+
+<section class="band" id="learn">
+<div class="in two">
+  <div>
+    <h2>代码阅读指引</h2>
+    <p>前置知识包括 Python 语法、NumPy 数组操作、PyTorch 入门教程与 PPO 的基本原理。掌握前两项即可阅读天梯与每日任务的相关脚本。</p>
+    <p>建议按所列顺序阅读。</p>
+  </div>
+  <ol class="read">
+    <li><code>live/player.json</code>：当前使用的模型与搜索参数。各参数的含义见 <code>docs/技术文档.md</code> 第 9 节。</li>
+    <li>对局复盘：下列命令输出本页示例对局的搜索记录，每行对应一次搜索，包含策略网络的首选动作、最终动作与各候选动作的估值。
+      <div class="cmd"><pre id="cmd">.venv\Scripts\python.exe -X utf8 live\analysis\think_show.py 20261227_090658</pre><button id="copy">复制</button></div></li>
+    <li><code>rl/env.py</code> 前 60 行：决策周期、延迟设置与输入定义。</li>
+    <li><code>rl/net.py</code> 中的 <code>NetV2</code>：输入单元的构造与 10 层网络的前向计算。</li>
+    <li><code>rl/train.py</code> 中的 <code>gae()</code> 与 <code>Trainer.step()</code>：优势估计与参数更新。</li>
+  </ol>
+</div>
+</section>
+
+<section class="band panel" id="dict">
+<div class="in">
+  <h2>术语表</h2>
+  <dl class="dict">
+    <div><dt>训练与推理</dt><dd>训练指更新模型参数的过程；推理指使用固定参数进行计算，实战对局属于推理。</dd></div>
+    <div><dt>token（输入单元）</dt><dd>网络的基本输入单位。在本系统中，一个单位、一张牌或一座塔对应一个 token。</dd></div>
+    <div><dt>价值</dt><dd>价值网络对局面胜负前景的估计，取值范围为 −1 至 +1。</dd></div>
+    <div><dt>优势</dt><dd>后续局面估值与原估值之差。优势为正时，提高相应动作的概率。</dd></div>
+    <div><dt>学习率</dt><dd>每次更新参数的步长。过大会导致训练不稳定，过小会降低训练效率。当前约为 0.00004，由程序自动调整。</dd></div>
+    <div><dt>温度</dt><dd>控制动作选择随机程度的参数，数值越低，选择越集中于高概率动作。实战中等待与出牌的判断采用 0.3。</dd></div>
+    <div><dt>KL 散度</dt><dd>衡量两个策略差异程度的指标，用于限制单轮更新的幅度。</dd></div>
+    <div><dt>蒸馏</dt><dd>以较强模型的输出为目标训练另一模型的方法。搜索中的轻量策略网络由该方法得到。</dd></div>
+    <div><dt>自我对弈</dt><dd>模型与自身对战，并使用双方的经验进行训练。</dd></div>
+    <div><dt>ev（解释方差）</dt><dd>衡量价值网络估计精度的指标，最大值为 1。当前约为 0.96，正常范围为 0.94 以上。</dd></div>
+    <div><dt>平台期</dt><dd>继续训练而性能不再明显提高的阶段。</dd></div>
+    <div><dt>检查点</dt><dd>训练过程中保存的完整参数文件，例如 <code>my1_00400.pt</code> 为 my1 第 400 轮的参数。</dd></div>
+  </dl>
+  <p class="note" style="margin-top:30px">数据截至 2026 年 12 月 27 日。详细参数见 <code>docs/技术文档.md</code>。</p>
+</div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],sg=x=>(x<0?'−':'+')+Math.abs(x).toFixed(2);
+// 每一步两个敌人（和我方烟花炮手）的真实位置、血量：[横, 竖, 血]
+const a={f:[12,7.1,442],d:[15.6,11.4,1456]},P={1:a,2:a,3:a,4:{f:[13.3,8.5,442],d:[15.4,12.7,1456],m:[11.5,26.5,367]},5:{f:[14.3,13.8,365],d:[12.2,18.8,809],m:[12.9,25.2,367]}};
+for(const t of $$('.art text[data-n]')){for(const[k,v]of Object.entries({'font-size':.85,'font-weight':700,fill:'#fff',stroke:'#22301a','stroke-width':.22,'paint-order':'stroke','stroke-linejoin':'round','text-anchor':'end'}))t.setAttribute(k,v)}
+const step=s=>{
+  for(const g of $$('.art [data-on]'))g.style.display=g.dataset.on.split(' ').includes(s)?'':'none';
+  for(const[u,[x,y,h]]of Object.entries(P[s])){const g=$(`.art [data-u=${u}]`),t=g.querySelector('text');g.setAttribute('transform',`translate(${x} ${y})`);g.querySelector('[data-bar]').setAttribute('width',2*h/t.dataset.m);
+    t.textContent=s==4&&u=='m'?'':t.dataset.n+(s==1||s==5?` ${h}/${t.dataset.m}`:'')}
+  for(const b of $$('#steps button'))b.dataset.s==s?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current')};
+$('#steps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)step(b.dataset.s)});step('3');
+
+for(const d of $$('#tok [data-t]')){const[n,k]=d.dataset.t.split(',').map(Number);d.querySelector('dd').insertAdjacentHTML('afterbegin',`<span aria-label="共 ${n} 个单元，已使用 ${k} 个">${Array.from({length:n},(_,i)=>`<u class="${i<k?'f':''}"></u>`).join('')}</span>`)}
+
+const was=$('#was'),now=$('#now'),ppo=()=>{const w=+was.value,z=+now.value,d=z-w,r=Math.exp(d*.8),c=Math.min(1.2,Math.max(.8,r)),p=30*c;
+  $('#wasv').textContent=sg(w);$('#nowv').textContent=sg(z);
+  $('#advt').textContent=Math.abs(d)<.01?'优势为 0，动作概率不变':`优势 ${sg(d)}，${d>0?'提高':'降低'}该动作的概率${r!==c?'（已达上限）':''}`;
+  $('#pv').textContent=p.toFixed(p%1?1:0)+'%';$('#pb').style.setProperty('--w',p*2+'%')};
+was.addEventListener('input',ppo);now.addEventListener('input',ppo);ppo();
+
+const nn=$('#n'),exam=()=>{const raw=100*200**(nn.value/100),q=10**(Math.floor(Math.log10(raw))-1),n=Math.round(raw/q)*q,e=98/Math.sqrt(n);
+  $('#nv').textContent=n.toLocaleString('zh-CN')+' 局';$('#err').textContent=`统计误差 ±${e.toFixed(1)} 个百分点`;
+  $$('#gap>div').forEach((d,i)=>{const ok=[10,3,1][i]>e;d.className=ok?'on':'';d.children[1].textContent=ok?'可识别':'不可识别'})};
+nn.addEventListener('input',exam);exam();
+
+$('#copy').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText($('#cmd').textContent);b.textContent='已复制'}catch{getSelection().selectAllChildren($('#cmd'));b.textContent='已选中'}setTimeout(()=>b.textContent='复制',1600)});
+}
+</script>
+</body>
+</html>
