@@ -15,7 +15,8 @@ This repository describes the features, technical design, development process an
 | Document | Content |
 |---|---|
 | [Technical documentation](docs/en/technical.md) | System architecture, observation and action design, network, training, forward search, evaluation and deployment, core code excerpts |
-| [Development log](docs/en/development-log.md) | Work, experimental data, rejected approaches and conclusions from 13 to 27 December 2026 |
+| [Development log](docs/en/development-log.md) | Work, experimental data, rejected approaches and conclusions from 13 to 29 December 2026 |
+| [Model server](docs/en/model-server.md) | Remote use of the model: strength tiers, access control, load tests |
 | [How it works](docs/en/how-it-works.html) | Illustrated introduction for beginners; download and open in a browser |
 
 ## Screenshots
@@ -38,6 +39,7 @@ Taken on 26 and 27 December 2026. Player names are blurred.
 | Continuous training | Self-play runs continuously; new models are deployed automatically after passing evaluation |
 | Daily tasks | Collects rewards, upgrades cards, claims free shop items and completes daily tasks |
 | Replay collection | Collects TV Royale replays every day for training opponents and deck analysis |
+| Remote use | The model runs on a server, and the client reads the match and performs the taps; several strength tiers, for authorised users only |
 | Match analysis | Win rate, deployment latency, reaction time, Elixir usage and the attack and defence performance of every card |
 | Runtime protection | Monitors frame rate, memory and GPU memory and resumes interrupted tasks |
 
@@ -51,6 +53,7 @@ Taken on 26 and 27 December 2026. Player names are blurred.
 | Battle engine | Rust, PyO3, AVX-512 | Training environment and forward search |
 | State reading and touch input | C, Android NDK r27c | Device-side programs in the Android emulator |
 | Screen recognition | NumPy, Pillow, template matching | Lobby, reward pages, shop and deck page |
+| Model server | Python asyncio, WebSocket | Simultaneous matches, encrypted transfer, access control and reconnection |
 | Data processing | NumPy, pyarrow | Replay conversion and sample generation |
 | Scheduling | Windows Task Scheduler | Continuous play, training, evaluation and daily tasks |
 | Runtime | Windows 11, MuMu emulator (Android 15) | Runs both clients at the same time |
@@ -104,6 +107,7 @@ Training runs continuously, and the model is evaluated every 100 iterations. A n
 | Evaluation calibration | Uses the decks and levels of 841 real matches and adjusts opponents to human skill | Evaluation agrees better with real matches and serves as the basis for automatic deployment |
 | Opponent Elixir estimation | Derived from the times at which cards and abilities are paid | Mean deviation reduced from 0.51 to 0.07 Elixir |
 | Elixir usage | Search compares playing now, playing later and waiting | Elixir wasted at the maximum: 0.03–0.17 per minute, against 0.7–2.1 for opponents in the same matches (179 matches) |
+| Model server | A separate process per match runs the live program; encrypted transfer; authorised users only | 384 decisions identical to the local program; median round trip of 24 ms with 20 simultaneous matches |
 | Reaction speed | Self-play training includes the real latency | Median time until the next card lands after an enemy charging unit: 1.7 seconds, against 2.0 seconds in expert replays |
 
 The process and complete data are described in the [development log](docs/en/development-log.md).

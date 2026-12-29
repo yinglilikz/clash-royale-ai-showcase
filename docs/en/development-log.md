@@ -2,7 +2,7 @@
 
 # Development log
 
-This log records the main work, experimental data and conclusions from 13 to 27 December 2026. Square brackets after a win rate give the 95% confidence interval. A “tick” is one time step of the battle engine, 50 milliseconds. Related documents: [project home](../../README.en.md), [technical documentation](technical.md).
+This log records the main work, experimental data and conclusions from 13 to 29 December 2026. Square brackets after a win rate give the 95% confidence interval. A “tick” is one time step of the battle engine, 50 milliseconds. Related documents: [project home](../../README.en.md), [technical documentation](technical.md).
 
 | [1 · Timeline](#1-timeline) | [2 · Imitation learning and search distillation](#2-imitation-learning-and-search-distillation) | [3 · Self-play reinforcement learning](#3-self-play-reinforcement-learning) | [4 · Forward search](#4-forward-search) |
 |:---|:---|:---|:---|
@@ -23,6 +23,8 @@ This log records the main work, experimental data and conclusions from 13 to 27 
 | 25 Dec | Network enlarged to 15.10 M parameters; more input features; corrected reconstruction of abilities and transforming units | 53% against the previous model |
 | 26 Dec | Evaluation calibrated on 841 real matches; started specialised training | Training after calibration: +2.7 percentage points over ppo6 |
 | 27 Dec | Specialised training passed evaluation at iteration 400 | +0.9 percentage points over iteration 300, deployed automatically |
+| 28 Dec | Implemented the [model server](model-server.md): a separate process per match, strength tiers, encrypted transfer | 384 decisions identical to the local program |
+| 29 Dec | Added access control, reconnection, a separate client and a deployment package | Three real matches played with the package |
 
 ## 2. Imitation learning and search distillation
 

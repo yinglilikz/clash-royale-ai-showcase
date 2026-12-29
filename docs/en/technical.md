@@ -314,6 +314,7 @@ Stored in `live/player.json`; changes take effect from the next match.
 
 - **Statistical error (95% confidence interval)**: ±5.7 percentage points for 300 matches, ±3.1 for 1,000, and about ±1.1 for 5,600 paired matches.
 - **Automatic deployment** (`rl/promote.py --mine 700`): evaluation every 100 iterations with 700 matches per deck. When the result is near the threshold, another batch with a different random seed is added and the statistics are merged. A model is deployed if its average result is higher, the z value is at least 1.3, and the real-match simulation falls by no more than 1.5 percentage points.
+- **Remote use**: a server can make the live model available to other computers; see [model server](model-server.md) for the strength tiers, encryption and binding.
 - **Records**: `rl/runs/my1/promote.jsonl`. Iteration 400 improved on iteration 300 by 0.9 percentage points (standard error 0.5, 5,600 matches) and was deployed automatically at 09:05 on 27 December.
 
 > [!NOTE]
