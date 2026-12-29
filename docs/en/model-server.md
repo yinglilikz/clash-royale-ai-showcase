@@ -23,11 +23,13 @@ All three tiers use the same live model and differ in the amount of search. The 
 
 | Tier | Target | Search | Measured strength |
 |---|---|---|---|
-| Max | Top 10 of the Chinese ranking | Same as live play; without a GPU, a small model evaluates the simulated positions | With a GPU: 91.9% [86.6, 95.2] against Daily (160 matches); without a GPU: evaluation in progress against the version with a GPU |
-| High | League 7 (Ultimate Champion) | About a quarter of live play | Without a GPU: evaluation in progress against the version that first reached League 7; 74.5% [68.0, 80.0] against Daily (200 matches) |
+| Max | Top 10 of the Chinese ranking | Same as live play; without a GPU, a small model evaluates the simulated positions | With a GPU: 91.9% [86.6, 95.2] against Daily (160 matches); without a GPU: the average gain per search is about 7% lower (641 positions, measured on 23 December); no direct matches against the version with a GPU |
+| High | League 7 (Ultimate Champion) | About 60% of live play | Without a GPU: 45.5% [38.7, 52.4] against the version that first reached League 7 (200 matches) |
 | Daily | Regular play for completing daily tasks | None | Reference |
 
 All tests used the same list of decks, with the sides exchanged. Square brackets give 95% confidence intervals. In League 7 on the Chinese server, the live version reached a maximum rating of 2,335 and rank 51; the top 10 has not been reached. The Max tier follows every update of the live model.
+
+In its last 100 matches before the promotion, the reference version for the High tier won 64% against human players. The High tier first used about 30% of the search and won 35.0% against it; with about 60%, it won 45.5% of the same 200 matches. On the Elo scale, this converts to about 60% against the same human opponents, so the High tier is expected to reach League 7. This has not been tested in ranked play.
 
 ## 3. Data protection and access control
 
@@ -46,13 +48,14 @@ Recorded matches were replayed at real speed on the local computer (i7-11800H, l
 |---|---|---|---|---|---|---|
 | Max | AVX-512 | 8 | 2 / 21 / 158 | 3.5% | 2.45 cores | 0.55 GB |
 | Max | AVX2 | 6 | 2 / 21 / 174 | 4.3% | 2.05 cores | 0.55 GB |
-| High | AVX-512 | 14 | 3 / 39 / 132 | 2.8% | 2.65 cores | 0.55 GB |
+| High | AVX-512 | 10 | 2 / 40 / 172 | 4.7% | 2.42 cores | 0.54 GB |
+| High | AVX2 | 10 | 2 / 50 / 168 | 4.8% | 2.27 cores | 0.53 GB |
 | Daily | AVX-512 | 28 | 32 / 57 / 162 | 3.2% | 2.09 cores | 0.42 GB |
 | Daily | AVX-512 | 32 | 26 / 36 / 72 | 0.1% | 1.82 cores | 0.42 GB |
 
 Except for the measurement with 32 Daily matches, a ladder match was running on the same computer. Max and High search ahead between decisions, so their median is below that of Daily, which does not search.
 
-With only 4 threads (2 physical cores) and the AVX2 engine, the round trips of a single match are: Max 3 / 248 / 571 ms (11.1% above 100 ms), High 2 / 23 / 112 ms (3.2%), Daily 25 / 29 / 33 ms (0%).
+With only 4 threads (2 physical cores) and the AVX2 engine, the round trips of a single match are: Max 3 / 248 / 571 ms (11.1% above 100 ms), High 2 / 29 / 259 ms (4.8%), Daily 25 / 29 / 33 ms (0%).
 
 - With the CPU version of PyTorch in the model processes, the memory per match fell from 0.7 GB to 0.42 GB; 620 decisions were identical to those of the original version.
 - The search engine is available in an AVX-512 and an AVX2 version. Both support all tiers, and the server selects the version according to the processor. For 864 observations, the probabilities, values, placements and actions of both are bit-identical, and the results and final positions of 576 complete simulations are byte-identical; the AVX2 version simulates about 5% more slowly.
