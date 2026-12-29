@@ -19,17 +19,15 @@ Completed on 28 and 29 December 2026. The model server makes the model of this p
 
 ## 2. Strength tiers
 
-The client selects the tier at the start of a match. The tiers differ in the model and in the amount of search.
+All three tiers use the same live model and differ in the amount of search. The client selects the tier at the start of a match.
 
-| Tier | Model | Search | Measured strength |
+| Tier | Target | Search | Measured strength |
 |---|---|---|---|
-| Max | Live model | Same as live play, requires a GPU | 91.9% [86.6, 95.2] against Mid (160 matches) |
-| High | Live model | About a quarter of live play | 80.0% [73.9, 85.0] against Mid (200 matches); 74.5% [68.0, 80.0] without a GPU (200 matches) |
-| Mid | Live model | None | Reference |
-| Low | Iteration 310 of the first self-play stage | None | Mid wins 72.7% [67.4, 77.4] against it (300 matches) |
-| Easy | Imitation learning only | None | Mid wins 95.0% [91.9, 96.9] against it (300 matches) |
+| Max | Top 10 of the Chinese ranking | Same as live play; without a GPU, a small model evaluates the simulated positions | With a GPU: 91.9% [86.6, 95.2] against Daily (160 matches); without a GPU: evaluation in progress against the version with a GPU |
+| High | League 7 (Ultimate Champion) | About a quarter of live play | Without a GPU: evaluation in progress against the version that first reached League 7; 74.5% [68.0, 80.0] against Daily (200 matches) |
+| Daily | Regular play for completing daily tasks | None | Reference |
 
-All tests used the same list of decks, with the sides exchanged. Square brackets give 95% confidence intervals.
+All tests used the same list of decks, with the sides exchanged. Square brackets give 95% confidence intervals. In League 7 on the Chinese server, the live version reached a maximum rating of 2,335 and rank 51; the top 10 has not been reached. The Max tier follows every update of the live model.
 
 ## 3. Data protection and access control
 
@@ -44,14 +42,20 @@ The implementation is not published.
 
 Recorded matches were replayed at real speed on the local computer (i7-11800H, limited to 8 threads, low priority, no GPU). The round-trip time is measured from sending a frame to receiving the decision, without the network.
 
-| Tier | Simultaneous matches | Round trip (median / 90% / 99%, ms) | Above 100 ms | CPU in total |
-|---|---|---|---|---|
-| High | 20 | 24 / 76 / 125 | 2.7% | 2.55 cores |
-| High | 24 | 27 / 79 / 154 | 5.5% | 3.01 cores |
-| Mid | 32 | 26 / 36 / 72 | 0.1% | 1.82 cores |
+| Tier | Engine | Simultaneous matches | Round trip (median / 90% / 99%, ms) | Above 100 ms | CPU in total | Memory per match |
+|---|---|---|---|---|---|---|
+| Max | AVX-512 | 8 | 2 / 21 / 158 | 3.5% | 2.45 cores | 0.55 GB |
+| Max | AVX2 | 6 | 2 / 21 / 174 | 4.3% | 2.05 cores | 0.55 GB |
+| High | AVX-512 | 14 | 3 / 39 / 132 | 2.8% | 2.65 cores | 0.55 GB |
+| Daily | AVX-512 | 28 | 32 / 57 / 162 | 3.2% | 2.09 cores | 0.42 GB |
+| Daily | AVX-512 | 32 | 26 / 36 / 72 | 0.1% | 1.82 cores | 0.42 GB |
+
+Except for the measurement with 32 Daily matches, a ladder match was running on the same computer. Max and High search ahead between decisions, so their median is below that of Daily, which does not search.
+
+With only 4 threads (2 physical cores) and the AVX2 engine, the round trips of a single match are: Max 3 / 248 / 571 ms (11.1% above 100 ms), High 2 / 23 / 112 ms (3.2%), Daily 25 / 29 / 33 ms (0%).
 
 - With the CPU version of PyTorch in the model processes, the memory per match fell from 0.7 GB to 0.42 GB; 620 decisions were identical to those of the original version.
-- The search engine is available in an AVX-512 and an AVX2 version. Both reproduced the 686 decision records of the same recorded match exactly. The server selects the version according to the processor; the AVX2 version is used for Mid and the tiers below.
+- The search engine is available in an AVX-512 and an AVX2 version. Both support all tiers, and the server selects the version according to the processor. For 864 observations, the probabilities, values, placements and actions of both are bit-identical, and the results and final positions of 576 complete simulations are byte-identical; the AVX2 version simulates about 5% more slowly.
 
 ## 5. Client
 
