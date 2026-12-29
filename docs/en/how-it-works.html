@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How the Clash Royale AI works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#11170d);--ink:light-dark(#17210e,#edf4e2);--mut:light-dark(#46543a,#b9c7a9);
+--lawn:light-dark(#bfe07c,#263a15);--panel:light-dark(#eff7de,#1b2613);--line:light-dark(#c9dcaa,#3a4c2c);
+--river:light-dark(#1564ad,#123f6b);--pink:light-dark(#a90d77,#ff8dd6);--fill:light-dark(#c4168c,#d63aa5);
+--blue:light-dark(#1f6fd6,#5b9df5);--soft:light-dark(#9db77a,#566b41)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+.lawn{background:var(--lawn)}.river{background:var(--river);color:#fff}.panel{background:var(--panel)}
+h1,h2,h3{line-height:1.2;margin:0;font-weight:900;word-break:keep-all;overflow-wrap:anywhere}
+h1{font-size:clamp(32px,4.4vw,50px)}h2{font-size:clamp(25px,3vw,36px);margin-bottom:16px}h3{font-size:21px;margin:34px 0 10px}
+p{margin:0 0 14px;max-width:44em}b{font-weight:700}
+.big{font-weight:900;font-size:clamp(28px,3.6vw,42px);line-height:1.1;white-space:nowrap}
+.note{font-size:15px;color:var(--mut)}.river .note{color:#d9ebfb}
+.scroll,pre{overflow-x:auto}code{font-family:Consolas,Menlo,monospace;font-size:.92em;overflow-wrap:anywhere}
+
+
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,400px);gap:20px clamp(20px,4vw,56px);grid-template-areas:"head art" "steps art";grid-template-rows:auto 1fr}
+.head{grid-area:head}.head p{margin-top:14px}.art{grid-area:art}.steps{grid-area:steps}
+.art svg{display:block;width:100%;height:auto;border-radius:14px;box-shadow:0 0 0 5px light-dark(#5f8f2c,#0d1408)}
+.art g[data-u]{transition:transform .6s ease}
+ol.s{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+ol.s button{width:100%;min-height:44px;display:grid;grid-template-columns:3.1em 1fr;gap:12px;text-align:start;font:inherit;font-size:16px;line-height:1.6;color:inherit;background:none;border:0;border-radius:12px;padding:10px 14px;cursor:pointer}
+ol.s button b{font-weight:900;font-size:20px;line-height:1.3}
+ol.s button:hover{background:color-mix(in srgb,var(--bg) 45%,transparent)}
+ol.s button[aria-current=step]{background:var(--bg)}ol.s button[aria-current=step] b{color:var(--pink)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--fill);outline-offset:2px}
+
+
+.bars{display:grid;gap:9px;margin:0}
+.bars div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;font-size:16px;line-height:1.4}
+.bars i{grid-column:1/-1;height:12px;border-radius:6px;background:linear-gradient(var(--c,var(--soft)),var(--c,var(--soft))) 0/var(--w) 100% no-repeat,color-mix(in srgb,currentColor 13%,transparent)}
+.bars span:nth-child(2){font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.bars .on{font-weight:700;--c:var(--fill)}
+
+nav{background:var(--ink);color:var(--bg)}nav .in{display:flex;gap:4px;padding:0 max(5vw,16px);max-width:none}
+nav a{flex:none;color:inherit;text-decoration:none;padding:12px 12px;font-size:15px}nav a:hover{text-decoration:underline}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(44%,190px),1fr));gap:20px 18px;margin-top:22px}.shots figure{margin:0}.shots img{width:100%;height:auto;display:block;border-radius:14px}.shots figcaption{margin-top:8px;font-size:.92rem;line-height:1.5}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:2}}
+
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:28px clamp(24px,4vw,56px);align-items:start}
+.tok{display:grid;gap:12px;margin:0}
+.tok div{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:2px 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.tok dt{font-weight:700}.tok dd{margin:0;font-size:16px}.tok dd span{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 4px}
+.tok u{width:17px;height:17px;border-radius:4px;border:2px solid var(--soft)}.tok u.f{background:var(--fill);border-color:var(--fill)}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:22px}
+.three p{margin:8px 0 0;font-size:16px}
+.stage{display:grid;gap:0;margin:22px 0 0;padding:0;list-style:none}
+.stage li{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:4px 24px;padding:18px 0;border-top:2px solid var(--line);align-items:baseline}
+.stage p{margin:0}.stage .big{color:var(--pink);font-size:clamp(28px,3.4vw,40px)}
+.demo{background:var(--bg);border:2px solid var(--line);border-radius:16px;padding:20px clamp(16px,2.5vw,26px)}
+.demo label{display:flex;justify-content:space-between;gap:12px;font-size:16px;font-weight:700}
+.demo output{font-weight:900;font-size:17px;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--fill);cursor:pointer}
+.res{font-size:18px;font-weight:700;margin:8px 0 12px}
+.mix{display:flex;height:58px;border-radius:12px;overflow:hidden;margin:0 0 8px;color:#fff;font-size:15px;line-height:1.25}
+.mix div{display:grid;place-content:center;text-align:center;padding:0 4px}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:start;vertical-align:top;padding:11px 14px 11px 0;border-bottom:1px solid var(--line)}thead th{border-bottom:2px solid var(--ink)}
+td:first-child{font-weight:700}tr.g td{font-weight:900;font-size:19px;padding-top:26px;border-bottom:2px solid var(--ink)}
+.weak{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));margin:0;padding:0;list-style:none}
+.weak b{display:block;font-size:19px;font-weight:900}
+.read{margin:0;padding:0 0 0 1.4em;display:grid;gap:14px}.read li::marker{font-weight:900;color:var(--pink)}
+.cmd{display:flex;gap:10px;align-items:center;background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:6px 6px 6px 14px;margin-top:8px}
+.cmd pre{margin:0;flex:1;font-size:14px}.cmd button{flex:none;min-height:44px;padding:0 16px;font:inherit;font-weight:700;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer}
+.dict{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px 34px;margin:0}
+.dict dt{font-weight:900}.dict dd{margin:2px 0 0;font-size:16px}
+@media(max-width:640px){.hero{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "art" "steps";grid-template-rows:none}.art svg{max-width:380px;margin:auto}
+.tok div,.stage li{grid-template-columns:minmax(0,1fr)}
+table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6em}.stack td::before{content:attr(data-l);float:inline-start;width:5.6em;margin-inline-start:-6em;font-weight:400;color:var(--mut)}.stack tr.g{border:0}.stack tr.g td{padding-inline-start:0}.stack tr.g td::before{content:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+ol.s button{grid-template-columns:4.4em 1fr}.stage li{grid-template-columns:minmax(0,21em) minmax(0,1fr)}@media(max-width:900px){.stage li{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band lawn" id="one">
+<div class="in hero">
+  <div class="head">
+    <h1>How the Clash Royale AI works</h1>
+    <p>The core of the system is a neural network with 15.11 million parameters that makes one decision every 0.5 seconds. The network first proposes several candidate actions; the battle engine then simulates each of them 12 to 18 seconds into the future, and the action with the highest value is executed.</p>
+    <p>The picture shows second 71.5 of a real match on 27 December 2026. All positions and numbers are taken from the match log. Select a step below to follow this card play from start to finish.</p>
+  </div>
+
+  <div class="art">
+  <svg viewBox="0 0 18 32" role="img" aria-label="Arena seen from above: an enemy Dark Prince and Firecracker push down the right lane; the candidate placements of the agent's Firecracker are marked" font-family="'Noto Sans SC','Microsoft YaHei',sans-serif">
+    <defs>
+      <pattern id="turf" width="2" height="2" patternUnits="userSpaceOnUse"><rect width="2" height="2" fill="#8cc24b"/><rect width="1" height="1" fill="#82b841"/><rect x="1" y="1" width="1" height="1" fill="#82b841"/></pattern>
+      <g id="tw"><rect x="-1.5" y="-1.3" width="3" height="3" rx=".35" fill="#00000030"/><rect x="-1.5" y="-1.5" width="3" height="3" rx=".35" fill="#cfc8b6"/><rect x="-1.5" y=".9" width="3" height=".6" rx=".3" fill="#a59d89"/><path d="M-1.05-.95h.5v.4h.3v-.4h.5v.4h.3v-.4h.5v1.7h-2.1z" fill="currentColor"/><rect x="-.3" y="-.05" width=".6" height=".8" rx=".25" fill="#2b2f38"/></g>
+    </defs>
+    <rect width="18" height="32" fill="url(#turf)"/>
+    <rect y="15" width="18" height="2" fill="#3fa9e0"/><path d="M.6 15.6h2M6.4 16.3h2.4M9.8 15.5h2M16.2 16.4h1.2" stroke="#bfe6fb" stroke-width=".16" stroke-linecap="round"/>
+    <g fill="#b98852" stroke="#7a5630" stroke-width=".14"><rect x="2.4" y="14.7" width="2.2" height="2.6" rx=".2"/><rect x="13.4" y="14.7" width="2.2" height="2.6" rx=".2"/></g>
+    <path d="M2.5 15.4h2M2.5 16h2M2.5 16.6h2M13.5 15.4h2M13.5 16h2M13.5 16.6h2" stroke="#7a5630" stroke-width=".1"/>
+    <g color="#d8392f"><use href="#tw" transform="translate(9 3) scale(1.3)"/><use href="#tw" x="3.5" y="6.5"/><use href="#tw" x="14.5" y="6.5"/></g>
+    <g color="#1f6fd6"><use href="#tw" transform="translate(9 29) scale(1.3)"/><use href="#tw" x="3.5" y="25.5"/><use href="#tw" x="14.5" y="25.5"/></g>
+    <g font-size=".8" font-weight="700" fill="#fff" stroke="#22301a" stroke-width=".22" paint-order="stroke" stroke-linejoin="round" text-anchor="middle">
+      <text x="3.5" y="4.6">4032</text><text x="14.5" y="4.6">2096</text><text x="12.4" y="3.3">6254</text><text x="3.5" y="28.1">3668</text><text x="15.3" y="23.6">3599</text><text x="5.6" y="29.4">5832</text>
+    </g>
+
+    <g data-on="2" style="display:none"><circle cx="10.5" cy="23.5" r="1.15" fill="#c4168c" fill-opacity=".85" stroke="#fff" stroke-width=".14"/><circle cx="17.4" cy="25.5" r=".32" fill="#c4168c"/><circle cx="17.4" cy="24.5" r=".28" fill="#c4168c"/>
+      <g font-size=".85" font-weight="900" fill="#fff" text-anchor="middle"><text x="10.5" y="23.8">75%</text></g>
+      <g font-size=".85" font-weight="700" fill="#fff" stroke="#22301a" stroke-width=".22" paint-order="stroke" text-anchor="end"><text x="9" y="23.8">First choice</text></g></g>
+
+    <g data-on="3"><g fill="none" stroke="#fff" stroke-width=".12"><path d="M11.5 26.5l1 1.6M12.5 24.5l.5-1.9M10.5 23.5l-1-.4"/></g>
+      <g stroke="#fff" stroke-width=".12"><rect x="10" y="23" width="1" height="1" fill="#46543a"/><rect x="12" y="24" width="1" height="1" fill="#46543a"/><rect x="11" y="26" width="1" height="1" fill="#c4168c"/></g>
+      <rect x="2.9" y="22.3" width="6.6" height="1.5" rx=".4" fill="#2c3820"/><rect x="11.9" y="21.1" width="3.7" height="1.5" rx=".4" fill="#2c3820"/><rect x="11.1" y="27.9" width="6.6" height="1.5" rx=".4" fill="#c4168c"/>
+      <g font-size=".9" font-weight="700" fill="#fff" text-anchor="middle"><text x="6.2" y="23.37">First +0.323</text><text x="13.75" y="22.17">+0.307</text><text x="14.4" y="28.97">Final +0.450</text></g></g>
+
+    <g data-on="4" style="display:none"><circle cx="11.5" cy="26.5" r="1.7" fill="none" stroke="#fff" stroke-width=".18" stroke-dasharray=".5 .35"/><rect x="11.7" y="28.4" width="6" height="1.5" rx=".4" fill="#c4168c"/><text x="14.7" y="29.45" font-size=".9" font-weight="700" fill="#fff" text-anchor="middle">lands in 1.15 s</text></g>
+
+    <g data-u="f" transform="translate(12 7.1)"><ellipse cy=".95" rx=".95" ry=".35" fill="#d8392f"/><circle cy="-.95" r=".42" fill="#dd4f99"/><circle r=".85" fill="#dd4f99"/><path d="M-.6.1a.62.62 0 0 0 1.2 0c0-.3-.15-.5-.3-.6h-.6c-.15.1-.3.3-.3.6z" fill="#f5c79f"/><circle cx="-.22" cy=".12" r=".09" fill="#2b1a14"/><circle cx=".22" cy=".12" r=".09" fill="#2b1a14"/><g transform="translate(.62 .55) rotate(-24)"><rect x="-.55" y="-.2" width="1.2" height=".4" rx=".1" fill="#8c2f27"/><path d="M.65-.26l.45.26-.45.26z" fill="#ffc83d"/></g><rect x="-1" y="-1.9" width="2" height=".32" rx=".16" fill="#22301a"/><rect data-bar x="-1" y="-1.9" width="2" height=".32" rx=".16" fill="#ff7468"/><text x="-1.35" y=".3" data-n="Firecracker" data-m="442">Firecracker</text></g>
+    <g data-u="d" transform="translate(15.6 11.4)"><ellipse cy=".95" rx="1.05" ry=".36" fill="#d8392f"/><path d="M-.75-.35l-.6-.7.95.2zM.75-.35l.6-.7-.95.2z" fill="#a9b2c3"/><path d="M-.8.75v-.9a.8.8 0 0 1 1.6 0v.9l-.8.25z" fill="#39414f"/><path d="M-.55-.12h1.1v.2h-.42v.75h-.26v-.75h-.42z" fill="#c9d2e2"/><path d="M.75.9l.55-1.2" stroke="#6d5233" stroke-width=".18"/><circle cx="1.36" cy="-.42" r=".32" fill="#767f8f"/><rect x="-1" y="-1.9" width="2" height=".32" rx=".16" fill="#22301a"/><rect data-bar x="-1" y="-1.9" width="1.52" height=".32" rx=".16" fill="#ff7468"/><text x="-1.55" y=".3" data-n="Dark Prince" data-m="1918">Dark Prince</text></g>
+    <g data-u="m" data-on="4 5" style="display:none" transform="translate(11.5 26.5)"><ellipse cy=".95" rx=".95" ry=".35" fill="#1f6fd6"/><circle cy="-.95" r=".42" fill="#dd4f99"/><circle r=".85" fill="#dd4f99"/><path d="M-.6.1a.62.62 0 0 0 1.2 0c0-.3-.15-.5-.3-.6h-.6c-.15.1-.3.3-.3.6z" fill="#f5c79f"/><circle cx="-.22" cy=".12" r=".09" fill="#2b1a14"/><circle cx=".22" cy=".12" r=".09" fill="#2b1a14"/><g transform="translate(.62 .55) rotate(-24)"><rect x="-.55" y="-.2" width="1.2" height=".4" rx=".1" fill="#8c2f27"/><path d="M.65-.26l.45.26-.45.26z" fill="#ffc83d"/></g><rect data-bar x="-1" y="-1.9" width="2" height=".32" rx=".16" fill="#6fb0ff"/><text x="-1.35" y=".3" data-n="Our Firecracker" data-m="367"></text></g>
+  </svg>
+  </div>
+
+  <div class="steps">
+    <ol class="s" id="steps">
+      <li><button data-s="1"><b>Read</b><span>The system reads the match state 40 times per second. An enemy Dark Prince with 1456 hitpoints advances on the right lane, followed by a Firecracker. The agent has no units on the field and 4.4 Elixir.</span></button></li>
+      <li><button data-s="2"><b>Policy</b><span>The policy network selects the Firecracker with 93% probability. Its first choice is a tile near the river, which holds 75% of the placement probability.</span></button></li>
+      <li><button data-s="3" aria-current="step"><b>Search</b><span>The system simulates 12 candidate actions for 12 seconds each, keeps 5, and simulates those for 18 seconds. Values are averaged over 14 sampled opponent hands. Placing the card 3 tiles further back has the highest value.</span></button></li>
+      <li><button data-s="4"><b>Act</b><span>The placement moves back by 3 tiles. It takes 1.15 seconds from tap to deployment, mostly for the network confirmation of the game.</span></button></li>
+      <li><button data-s="5"><b>Result</b><span>4.4 seconds after landing, the Dark Prince has 809 hitpoints left and the agent's Firecracker is undamaged. The match was won.</span></button></li>
+    </ol>
+    <h3>The 5 remaining candidates and their average values</h3>
+    <p class="note">Values range from −1 (loss) to +1 (win); 0 means equal chances.</p>
+    <div class="bars">
+      <div class="on"><span>Play now, 3 tiles further back</span><span>+0.450</span><i style="--w:90%"></i></div>
+      <div><span>Wait 1.5 s, then the first placement</span><span>+0.445</span><i style="--w:89%"></i></div>
+      <div><span>Do not play</span><span>+0.425</span><i style="--w:85%"></i></div>
+      <div><span>Play now, first placement</span><span>+0.323</span><i style="--w:64.6%"></i></div>
+      <div><span>Play now, 2 tiles to the right</span><span>+0.307</span><i style="--w:61.4%"></i></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<nav aria-label="Contents"><div class="in scroll">
+<a href="#delay">Latency</a><a href="#see">Input</a><a href="#brain">Network</a><a href="#train">Training</a><a href="#gen">Versions</a><a href="#exam">Evaluation</a><a href="#shots">Screenshots</a><a href="#stack">Technology</a><a href="#weak">Limitations</a><a href="#learn">Reading the code</a><a href="#dict">Glossary</a>
+</div></nav>
+
+<section class="band river" id="delay">
+<div class="in two">
+  <div>
+    <h2>Where the latency comes from</h2>
+    <p>The search in the example took 264 ms, but this does not add to the latency. During the previous decision period, the system had already searched the position expected 0.5 seconds later, so the result is executed immediately. If the opponent plays a new card in the meantime, the precomputed result is discarded and the search is repeated.</p>
+    <p>Most of the latency lies between the tap and the deployment of the unit and is determined by the network confirmation of the game. The training environment uses the same delay, so the model chooses placements for where enemy units will be about 1 second later.</p>
+  </div>
+  <div>
+    <div class="bars">
+      <div style="--c:#8fd0ff"><span>Precomputed search (in the background, adds no latency)</span><span>264 ms</span><i style="--w:23%"></i></div>
+      <div style="--c:#fff"><span>Tap after the decision time</span><span>1 ms</span><i style="--w:.4%"></i></div>
+      <div style="--c:#ff9bdc"><span>From tap to deployment</span><span>1,150 ms</span><i style="--w:100%"></i></div>
+    </div>
+    <p class="note" style="margin-top:18px">Of 33,071 decisions between 04:00 and 09:00 on 27 December 2026, 88% used precomputed results. On the Chinese server, deployment takes 1.3 to 1.5 seconds.</p>
+  </div>
+</div>
+</section>
+
+<section class="band" id="see">
+<div class="in">
+  <h2>Input representation</h2>
+  <p>The match state is encoded as at most 69 input tokens, each a vector of 256 numbers. The chart shows the encoding at second 71.5; filled squares are tokens in use.</p>
+  <dl class="tok two" id="tok">
+    <div data-t="2,2"><dt>Summary and global state</dt><dd>Elixir, match time and level difference; the summary token produces the final decision</dd></div>
+    <div data-t="5,5"><dt>Hand and next card</dt><dd>Mortar, Skeletons, Bomber, Firecracker, and the upcoming card</dd></div>
+    <div data-t="40,2"><dt>Units and buildings</dt><dd>At most 40; 2 at this moment</dd></div>
+    <div data-t="6,6"><dt>Towers</dt><dd>Remaining hitpoints and targets of the six towers</dd></div>
+    <div data-t="8,5"><dt>Cards the opponent has played</dt><dd>Knight, Firecracker, Dark Prince, Hero Wizard, Ice Golem; the other 3 are unknown</dd></div>
+    <div data-t="4,4"><dt>Last 4 cards of the opponent</dt><dd>Which cards and how long ago; used to infer the opponent's hand</dd></div>
+    <div data-t="4,0"><dt>Spells in flight</dt><dd>None at this moment</dd></div>
+  </dl>
+  <div class="two" style="margin-top:26px">
+    <div><h3 style="margin-top:0">Content of a token</h3>
+    <p>The token of the Dark Prince contains its side, position (15.6, 11.4), remaining hitpoints (76%), velocity and age, together with 41 attributes from the game data tables, such as range, damage and target types. Because the attributes come from the tables, the model can handle units it has never seen in training.</p></div>
+    <div><h3 style="margin-top:0">Information used</h3>
+    <p>Decisions use only information visible to a human player. The opponent's hand is inferred from the cards played and their order, and the opponent's Elixir is estimated from the same record.</p></div>
+  </div>
+</div>
+</section>
+
+<section class="band panel" id="brain">
+<div class="in">
+  <h2>Network</h2>
+  <p>A neural network consists of layers of matrix operations. Its adjustable numbers are called <b>parameters</b>. Training keeps updating them; during a match they stay fixed. This network has 15.11 million parameters.</p>
+  <p>The network has 10 layers. Each layer computes how strongly the tokens relate to each other and updates every token accordingly, a mechanism called <b>attention</b>. For example, the token of the Firecracker is updated using its distance to the Dark Prince. The network finally produces three kinds of output:</p>
+  <div class="three" style="margin-top:22px">
+    <div><div class="big">7 actions</div><p>Wait, play one of 4 hand cards, or use one of 2 abilities.</p></div>
+    <div><div class="big">576 placements</div><p>The arena is divided into an 18 × 32 grid; illegal placements are excluded in advance.</p></div>
+    <div><div class="big">−1 to +1</div><p>The value of the position, used to compare candidate actions during search.</p></div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="train">
+<div class="in">
+  <h2>Training</h2>
+  <ol class="stage">
+    <li><span class="big">252,000 matches</span><p><b>Imitation learning.</b> About 36.5 million samples were extracted from public expert replays. Each sample records a position and what the expert did; the model learns to reproduce that action.</p></li>
+    <li><span class="big">54,000 samples</span><p><b>Search distillation.</b> Training continued with better actions found by search as targets; the number is the sample count of the best version. The method won 55% to 61% against the imitation model and was then discontinued.</p></li>
+    <li><span class="big">2.42 million</span><p><b>Self-play.</b> The model plays against itself and other opponents (2.42 million player-matches) and updates its policy mainly from the results. After 20 iterations it won 78.5% against the imitation model. All later versions use this method.</p></li>
+    <li><span class="big">80%</span><p><b>Specialised training.</b> For the current version, 80% of the matches that begin at the opening use the actual decks and card levels of the three accounts, mostly against decks from real matches.</p></li>
+  </ol>
+  <p style="margin-top:14px">Each iteration runs 2,560 matches in parallel and advances each by 48 seconds: about 34 hours of play in about 100 seconds.</p>
+
+  <div class="two" style="margin-top:34px">
+    <div>
+      <h3 style="margin-top:0">How the policy is updated</h3>
+      <p>Self-play uses <b>proximal policy optimisation</b> (PPO), a <b>reinforcement learning</b> algorithm. It has two parts: the <b>policy network</b> selects actions, and the <b>value network</b> estimates how likely a position is to be won.</p>
+      <p>After an action, the value of the resulting position is compared with the earlier value. The difference is the <b>advantage</b>. A positive advantage raises the probability of that action; a negative one lowers it.</p>
+      <p>The size of each update is limited to reduce the influence of chance in single matches. During training, the value network may see the opponent's hand, which makes its estimates more accurate. The policy network uses only visible information and can therefore be used in live play directly.</p>
+    </div>
+    <div class="demo">
+      <label for="was">Earlier value<output id="wasv">−0.10</output></label><input type="range" id="was" min="-1" max="1" step=".05" value="-.1">
+      <label for="now">Value of the resulting position<output id="nowv">+0.30</output></label><input type="range" id="now" min="-1" max="1" step=".05" value=".3">
+      <p class="res" id="advt" aria-live="polite">Advantage +0.40: probability raised (limit reached)</p>
+      <div class="bars"><div><span>Probability before the update</span><span>30%</span><i style="--w:60%"></i></div><div class="on"><span>Probability after the update</span><span id="pv">36%</span><i id="pb" style="--w:72%"></i></div></div>
+      <p class="note" style="margin:14px 0 0">Simplified illustration with a limit of 20% per update. Actual training computes updates from batches of 4,096 samples.</p>
+    </div>
+  </div>
+
+  <h3>Training opponents</h3>
+  <div class="mix"><div style="width:40%;background:#1f6fd6">Current model<br>40%</div><div style="width:45%;background:#a90d77">Human model<br>45%</div><div style="width:15%;background:#4c5f36">Earlier versions<br>15%</div></div>
+  <p>The human behaviour model is trained on 310,000 opponent decisions from 2,148 real matches and imitates ladder players. Its lightweight version is retrained every day at 06:30 with new matches and represents the opponent during search.</p>
+  <p>Another 20% of matches start from a moment of a real match. Nearly 60% of these are critical positions: the seconds before the agent lost a large amount of hitpoints, and the last half minute of matches that lasted the full 5 minutes.</p>
+</div>
+</section>
+
+<section class="band panel" id="gen">
+<div class="in">
+  <h2>Model versions</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Version</th><th>Main changes</th><th>Result</th></tr></thead><tbody>
+    <tr><td>ppo1</td><td>Start of self-play (2.93 M parameters)</td><td>78.5% against the imitation model; plateau after about 300 iterations</td></tr>
+    <tr><td>ppo4</td><td>New architecture (6.69 M parameters) with unit attributes and position encoding; human behaviour model as training opponent</td><td>From 53% to 64% in the same evaluation</td></tr>
+    <tr><td>ppo5</td><td>Lower learning rate</td><td>71% in the same evaluation, then a plateau</td></tr>
+    <tr><td>ppo6</td><td>Network enlarged to 15.10 M parameters with unchanged outputs, then trained further</td><td>53% against the previous version</td></tr>
+    <tr><td>ppo7</td><td>Additional inputs: shields, slowdown, freeze, card levels and others</td><td>No significant difference from the previous version</td></tr>
+    <tr><td>ppo8</td><td>Opponent strength calibrated on real matches; 40% of matches start from the middle of real matches</td><td>+2.7 percentage points</td></tr>
+    <tr><td>my1</td><td>Specialised training with the live decks</td><td>+1.2 and then +0.9 percentage points; current live version</td></tr>
+  </tbody></table></div>
+  <p class="note" style="margin-top:14px">The evaluation was recalibrated on real matches on 26 December 2026. Results of ppo8 and later are not directly comparable with those of earlier versions.</p>
+</div>
+</section>
+
+<section class="band" id="exam">
+<div class="in two">
+  <div>
+    <h2>Evaluation</h2>
+    <p>Match results contain chance, and with too few matches the stronger model cannot be identified. Move the slider to see the statistical error for a given number of matches and which differences in win rate it can detect.</p>
+    <p>The model is evaluated every 100 iterations with 2,800 to 5,600 matches. New and old models are compared in pairs under identical conditions, which reduces the error further. A model that passes is deployed automatically and used from the next match.</p>
+  </div>
+  <div class="demo">
+    <label for="n">Matches<output id="nv">300</output></label><input type="range" id="n" min="0" max="100" value="21">
+    <p class="res" id="err" aria-live="polite">Statistical error ±5.7 percentage points</p>
+    <div class="bars" id="gap">
+      <div class="on"><span>True difference 10 points</span><span>detectable</span><i style="--w:100%"></i></div>
+      <div><span>True difference 3 points</span><span>not detectable</span><i style="--w:30%"></i></div>
+      <div><span>True difference 1 point</span><span>not detectable</span><i style="--w:10%"></i></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band lawn" id="shots">
+<div class="in">
+  <h2>Screenshots</h2>
+  <p>Taken on 26 and 27 December 2026. Player names are blurred.</p>
+  <div class="shots">
+    <figure><img src="../shots/battle.jpg" width="540" height="960" loading="lazy" alt="Ladder match on the global server"><figcaption>Global ladder</figcaption></figure>
+    <figure><img src="../shots/win12.jpg" width="540" height="960" loading="lazy" alt="Challenge lobby on the global server, 12 wins and 0 losses"><figcaption>Global challenge, 12 wins, 0 losses</figcaption></figure>
+    <figure><img src="../shots/rank.jpg" width="540" height="960" loading="lazy" alt="Leaderboard of the Chinese server, rating 2329, rank 51"><figcaption>Chinese server, rank 51 (27 December)</figcaption></figure>
+    <figure><img src="../shots/lobby.jpg" width="540" height="960" loading="lazy" alt="Lobby of the Chinese server, League 7, rating 2335"><figcaption>Chinese server, League 7, rating 2,335</figcaption></figure>
+  </div>
+</div>
+</section>
+
+<section class="band panel" id="stack">
+<div class="in">
+  <h2>Technology</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Description</th><th>Use</th></tr></thead><tbody>
+    <tr class="g"><td colspan="3">Training and decisions</td></tr>
+    <tr><td>Python 3.12</td><td>General-purpose programming language</td><td>Main language for training, live play and automation</td></tr>
+    <tr><td>PyTorch 2.11</td><td>Deep learning framework with automatic differentiation</td><td>Builds and trains the networks; PPO is implemented in this project</td></tr>
+    <tr><td>CUDA 12.8</td><td>Computing platform for NVIDIA GPUs</td><td>Training and position evaluation during search, on an RTX 3080 Laptop</td></tr>
+    <tr><td>NumPy</td><td>Numerical library</td><td>Converts the match state into arrays</td></tr>
+    <tr class="g"><td colspan="3">Battle simulation</td></tr>
+    <tr><td>RoyaleSim</td><td>Open-source Clash Royale rules engine</td><td>Environment for training and search; modified and extended by about 2,300 lines in this project</td></tr>
+    <tr><td>Rust</td><td>High-performance systems language</td><td>Language of the battle engine</td></tr>
+    <tr><td>PyO3</td><td>Bindings between Rust and Python</td><td>Lets the training program call the engine directly</td></tr>
+    <tr><td>AVX-512</td><td>Vector instructions that process 16 single-precision numbers at once</td><td>Speeds up the 0.56 M parameter policy network used in search</td></tr>
+    <tr class="g"><td colspan="3">Game interaction</td></tr>
+    <tr><td>MuMu</td><td>Android emulator</td><td>Runs the global and Chinese clients</td></tr>
+    <tr><td>adb</td><td>Android debugging tool</td><td>Takes screenshots and starts device-side programs</td></tr>
+    <tr><td>C and NDK</td><td>Systems language and native Android toolkit</td><td>State reader (every 25 ms) and touch program</td></tr>
+    <tr><td>Pillow</td><td>Image processing library</td><td>Recognises lobby buttons, digits and cards</td></tr>
+    <tr class="g"><td colspan="3">Automation</td></tr>
+    <tr><td>Task Scheduler</td><td>Windows scheduling service</td><td>Schedules ladder play, daily tasks, replay collection, training and evaluation</td></tr>
+    <tr><td>JSON logs</td><td>Structured text, one record per line</td><td>Record every decision for review and training</td></tr>
+  </tbody></table></div>
+</div>
+</section>
+
+<section class="band lawn" id="weak">
+<div class="in">
+  <h2>Known limitations</h2>
+  <ul class="weak">
+    <li><b>The opponent's hand is hidden</b>The next previously unseen card is predicted correctly in 24.5% of cases.</li>
+    <li><b>Deployment takes over 1 second</b>The delay comes mainly from the network confirmation of the game and is compensated by anticipating enemy movement.</li>
+    <li><b>Few samples of newly popular cards</b>Training opponents rarely use them, so deck evaluations may be optimistic.</li>
+    <li><b>Training is close to a plateau</b>About 1 percentage point per 100 iterations; a larger network and more input features are planned.</li>
+  </ul>
+</div>
+</section>
+
+<section class="band" id="learn">
+<div class="in two">
+  <div>
+    <h2>Reading the code</h2>
+    <p>Useful background: Python syntax, NumPy arrays, the introductory PyTorch tutorial, and the basic idea of PPO. The first two are sufficient for the ladder and daily-task scripts.</p>
+    <p>The following order is recommended.</p>
+  </div>
+  <ol class="read">
+    <li><code>live/player.json</code>: the current model and search parameters. Their meaning is described in section 9 of <code>docs/en/technical.md</code>.</li>
+    <li>Match review: the following command prints the search record of the match shown on this page. Each line is one search with the first choice of the policy network, the final action and the value of every candidate.
+      <div class="cmd"><pre id="cmd">.venv\Scripts\python.exe -X utf8 live\analysis\think_show.py 20261227_090658</pre><button id="copy">Copy</button></div></li>
+    <li><code>rl/env.py</code>, first 60 lines: decision period, latency settings and input definitions.</li>
+    <li><code>NetV2</code> in <code>rl/net.py</code>: construction of the tokens and the forward pass of the 10 layers.</li>
+    <li><code>gae()</code> and <code>Trainer.step()</code> in <code>rl/train.py</code>: advantage estimation and parameter updates.</li>
+  </ol>
+</div>
+</section>
+
+<section class="band panel" id="dict">
+<div class="in">
+  <h2>Glossary</h2>
+  <dl class="dict">
+    <div><dt>Training and inference</dt><dd>Training updates the parameters of the model; inference computes with fixed parameters. Live matches are inference.</dd></div>
+    <div><dt>Token</dt><dd>The basic input element of the network. Here, one unit, one card or one tower corresponds to one token.</dd></div>
+    <div><dt>Value</dt><dd>The value network's estimate of how likely a position is to be won, from −1 to +1.</dd></div>
+    <div><dt>Advantage</dt><dd>The difference between the value of the resulting position and the earlier value. A positive advantage raises the probability of the action.</dd></div>
+    <div><dt>Learning rate</dt><dd>The step size of parameter updates. Too large makes training unstable, too small makes it slow. Currently about 0.00004, adjusted automatically.</dd></div>
+    <div><dt>Temperature</dt><dd>Controls the randomness of action selection; lower values concentrate on high-probability actions. The wait-versus-play decision uses 0.3 in live play.</dd></div>
+    <div><dt>KL divergence</dt><dd>Measures how different two policies are; used to limit the size of each update.</dd></div>
+    <div><dt>Distillation</dt><dd>Training one model to reproduce the output of a stronger one. The lightweight policy networks used in search were obtained this way.</dd></div>
+    <div><dt>Self-play</dt><dd>The model plays against itself and learns from the experience of both sides.</dd></div>
+    <div><dt>ev (explained variance)</dt><dd>Measures the accuracy of the value network; the maximum is 1. Currently about 0.96; normal values are at least 0.94.</dd></div>
+    <div><dt>Plateau</dt><dd>A phase in which further training brings no clear improvement.</dd></div>
+    <div><dt>Checkpoint</dt><dd>A complete parameter file saved during training; for example, <code>my1_00400.pt</code> holds the parameters of my1 at iteration 400.</dd></div>
+  </dl>
+  <p class="note" style="margin-top:30px">Data as of 27 December 2026. Detailed parameters: <code>docs/en/technical.md</code>.</p>
+</div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],sg=x=>(x<0?'−':'+')+Math.abs(x).toFixed(2);
+// Real positions and hitpoints of both enemies (and the agent's Firecracker) at every step: [x, y, hp]
+const a={f:[12,7.1,442],d:[15.6,11.4,1456]},P={1:a,2:a,3:a,4:{f:[13.3,8.5,442],d:[15.4,12.7,1456],m:[11.5,26.5,367]},5:{f:[14.3,13.8,365],d:[12.2,18.8,809],m:[12.9,25.2,367]}};
+for(const t of $$('.art text[data-n]')){for(const[k,v]of Object.entries({'font-size':.85,'font-weight':700,fill:'#fff',stroke:'#22301a','stroke-width':.22,'paint-order':'stroke','stroke-linejoin':'round','text-anchor':'end'}))t.setAttribute(k,v)}
+const step=s=>{
+  for(const g of $$('.art [data-on]'))g.style.display=g.dataset.on.split(' ').includes(s)?'':'none';
+  for(const[u,[x,y,h]]of Object.entries(P[s])){const g=$(`.art [data-u=${u}]`),t=g.querySelector('text');g.setAttribute('transform',`translate(${x} ${y})`);g.querySelector('[data-bar]').setAttribute('width',2*h/t.dataset.m);
+    t.textContent=s==4&&u=='m'?'':t.dataset.n+(s==1||s==5?` ${h}/${t.dataset.m}`:'')}
+  for(const b of $$('#steps button'))b.dataset.s==s?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current')};
+$('#steps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)step(b.dataset.s)});step('3');
+
+for(const d of $$('#tok [data-t]')){const[n,k]=d.dataset.t.split(',').map(Number);d.querySelector('dd').insertAdjacentHTML('afterbegin',`<span aria-label="${n} tokens, ${k} in use">${Array.from({length:n},(_,i)=>`<u class="${i<k?'f':''}"></u>`).join('')}</span>`)}
+
+const was=$('#was'),now=$('#now'),ppo=()=>{const w=+was.value,z=+now.value,d=z-w,r=Math.exp(d*.8),c=Math.min(1.2,Math.max(.8,r)),p=30*c;
+  $('#wasv').textContent=sg(w);$('#nowv').textContent=sg(z);
+  $('#advt').textContent=Math.abs(d)<.01?'Advantage 0: probability unchanged':`Advantage ${sg(d)}: probability ${d>0?'raised':'lowered'}${r!==c?' (limit reached)':''}`;
+  $('#pv').textContent=p.toFixed(p%1?1:0)+'%';$('#pb').style.setProperty('--w',p*2+'%')};
+was.addEventListener('input',ppo);now.addEventListener('input',ppo);ppo();
+
+const nn=$('#n'),exam=()=>{const raw=100*200**(nn.value/100),q=10**(Math.floor(Math.log10(raw))-1),n=Math.round(raw/q)*q,e=98/Math.sqrt(n);
+  $('#nv').textContent=n.toLocaleString('en-US');$('#err').textContent=`Statistical error ±${e.toFixed(1)} percentage points`;
+  $$('#gap>div').forEach((d,i)=>{const ok=[10,3,1][i]>e;d.className=ok?'on':'';d.children[1].textContent=ok?'detectable':'not detectable'})};
+nn.addEventListener('input',exam);exam();
+
+$('#copy').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText($('#cmd').textContent);b.textContent='Copied'}catch{getSelection().selectAllChildren($('#cmd'));b.textContent='Selected'}setTimeout(()=>b.textContent='Copy',1600)});
+}
+</script>
+</body>
+</html>
